@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 from typing import Any
 
@@ -21,6 +22,7 @@ from finsight.config import LLMProvider, get_settings
 from finsight.models import DEMO_BANNER, AgentRun, Claim
 from finsight.models.evidence import TICKER_PATTERN
 from finsight.report import citation_numbering, memo_to_markdown
+from finsight.storage import RunStore
 from finsight.ui import view
 
 st.set_page_config(page_title="FinSight AI", page_icon="📊", layout="wide")
@@ -100,6 +102,91 @@ def run_research(ticker: str) -> None:
             expanded=False,
         )
     st.session_state["result"] = final
+    st.session_state.pop("history_run", None)
+    save_run(final)
+
+
+# --- history ---------------------------------------------------------------------------------
+@st.cache_resource
+def _store_for(database_url: str, cwd: str) -> RunStore:  # cwd: SQLite paths are relative
+    return RunStore(database_url)
+
+
+def run_store() -> RunStore:
+    return _store_for(settings.database_url, os.getcwd())
+
+
+def save_run(final: dict[str, Any]) -> None:
+    if not settings.save_runs:
+        return
+    memo = final.get("memo")
+    markdown = (
+        memo_to_markdown(
+            memo,
+            final.get("evidence") or {},
+            final.get("analysis"),
+            final.get("critic_reports"),
+            final.get("status"),
+        )
+        if memo
+        else None
+    )
+    try:
+        run_store().save(final, markdown, settings)
+    except Exception as exc:  # history is a convenience; never break the page for it
+        st.sidebar.warning(f"Run history unavailable: {exc}")
+
+
+def history_sidebar() -> None:
+    if not settings.save_runs:
+        return
+    with st.sidebar:
+        st.divider()
+        st.caption("Past runs")
+        try:
+            runs = run_store().recent(limit=15)
+        except Exception as exc:
+            st.warning(f"Run history unavailable: {exc}")
+            return
+        if not runs:
+            st.caption("None yet.")
+            return
+        labels = {
+            r.run_id: f"{r.ticker} · {r.created_at:%b %d %H:%M} UTC · {r.status.replace('_', ' ')}"
+            for r in runs
+        }
+        choice = st.selectbox(
+            "Open a saved memo",
+            list(labels),
+            format_func=labels.__getitem__,
+            index=None,
+            placeholder="Choose a run",
+        )
+        if choice and st.button("Open", width="stretch"):
+            st.session_state["history_run"] = choice
+
+
+def show_saved_run(run_id: str) -> None:
+    record = run_store().get(run_id)
+    if record is None:
+        st.warning("That run is no longer in the history database.")
+        return
+    st.subheader(f"Saved run: {record.company_name or record.ticker}")
+    st.caption(
+        f"Run {record.run_id} · {record.created_at:%Y-%m-%d %H:%M} UTC · "
+        f"status {record.status} · {record.claims_verified}/{record.claims_total} "
+        f"claims verified · writer: {record.model or record.llm_provider}"
+    )
+    if not record.memo_markdown:
+        st.info("This run produced no memo. " + "; ".join(record.errors))
+        return
+    st.download_button(
+        "Download memo (Markdown)",
+        record.memo_markdown,
+        file_name=f"{record.ticker}_{record.run_id}_memo.md",
+        mime="text/markdown",
+    )
+    st.markdown(record.memo_markdown)
 
 
 # --- results -------------------------------------------------------------------------------
@@ -265,9 +352,13 @@ if settings.demo_mode:
 ticker, submitted = sidebar()
 if submitted:
     run_research(ticker)
+history_sidebar()
 
 result = st.session_state.get("result")
-if result:
+saved = st.session_state.get("history_run")
+if saved:
+    show_saved_run(saved)
+elif result:
     show_results(result)
 elif not submitted:
     st.markdown(

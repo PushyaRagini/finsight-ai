@@ -67,7 +67,10 @@ class Settings(BaseSettings):
     transcripts_dir: Path | None = None
 
     # --- Infrastructure -------------------------------------------------------
+    # Research run history. SQLite by default; PostgreSQL with
+    # postgresql+psycopg://user:password@host:5432/dbname (install the `postgres` extra).
     database_url: str = "sqlite:///data/finsight.db"
+    save_runs: bool = True
     cache_dir: Path = Path("data/cache")
     cache_ttl_seconds: int = Field(default=24 * 3600, ge=0)
     http_timeout_seconds: float = Field(default=20.0, gt=0)

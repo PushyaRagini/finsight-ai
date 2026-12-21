@@ -1,0 +1,33 @@
+# Local use only. Nothing here is published anywhere.
+#   docker compose up                      dashboard on http://localhost:8501 (SQLite history)
+#   docker compose --profile postgres up   also starts PostgreSQL; then set in .env:
+#     FINSIGHT_DATABASE_URL=postgresql://finsight:finsight-local@db:5432/finsight
+services:
+  app:
+    build: .
+    image: finsight-ai:local
+    ports:
+      - "127.0.0.1:8501:8501"   # reachable from this computer only
+    env_file:
+      - path: .env
+        required: false          # demo mode works without a .env file
+    volumes:
+      - finsight-data:/app/data  # run history and HTTP cache survive restarts
+
+  db:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: finsight
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finsight-local}  # local development only
+      POSTGRES_DB: finsight
+    volumes:
+      - finsight-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finsight"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  finsight-data:
+  finsight-pg:

@@ -6,6 +6,8 @@
 * ``finsight mcp-check TICKER``  launch the MCP servers over stdio and call every tool
 * ``finsight analyze TICKER``  compute financial metrics and risk flags
 * ``finsight research TICKER``  run the full multi-agent workflow and write a memo
+* ``finsight history``         list saved runs (``--show RUN_ID`` prints a memo)
+* ``finsight eval``            run the evaluation suite
 * ``finsight ui``              open the Streamlit dashboard
 """
 
@@ -139,6 +141,22 @@ def _cmd_analyze(ticker: str) -> int:
     return 0
 
 
+def _save_run(final: dict[str, Any], markdown: str | None) -> None:
+    """Record the run in the history database. A storage problem never fails the run."""
+    settings = get_settings()
+    if not settings.save_runs:
+        return
+    from finsight.storage import RunStore
+
+    try:
+        store = RunStore.from_settings(settings)
+        run_id = store.save(final, markdown, settings)
+        store.close()
+        print(f"Saved to run history as {run_id} (see `finsight history`)")
+    except Exception as exc:  # noqa: BLE001
+        print(f"Warning: could not save run history: {exc}", file=sys.stderr)
+
+
 async def _research(ticker: str, out: str | None) -> int:
     from pathlib import Path
 
@@ -156,6 +174,7 @@ async def _research(ticker: str, out: str | None) -> int:
     status = str(final.get("status", "failed"))
     if memo is None:
         print(f"Research failed: {'; '.join(final.get('errors') or []) or 'no memo produced'}")
+        _save_run(final, None)
         return 1
     markdown = memo_to_markdown(
         memo,
@@ -169,7 +188,36 @@ async def _research(ticker: str, out: str | None) -> int:
         print(f"\nMemo written to {out} (status: {status})")
     else:
         print("\n" + markdown)
+    _save_run(final, markdown)
     return 0
+
+
+def _cmd_history(ticker: str | None, show: str | None, limit: int) -> int:
+    from finsight.storage import RunStore
+
+    store = RunStore.from_settings(get_settings())
+    try:
+        if show:
+            record = store.get(show)
+            if record is None:
+                print(f"No saved run with id {show}")
+                return 1
+            print(record.memo_markdown or f"No memo (status {record.status}): {record.errors}")
+            return 0
+        runs = store.recent(limit=limit, ticker=ticker)
+        if not runs:
+            print("No saved runs yet. Run `finsight research TICKER` first.")
+            return 0
+        print(f"{'run id':<14}{'when (UTC)':<18}{'ticker':<8}{'status':<25}{'verified':<10}")
+        for r in runs:
+            verified = f"{r.claims_verified}/{r.claims_total}"
+            print(
+                f"{r.run_id:<14}{r.created_at:%Y-%m-%d %H:%M}  {r.ticker:<8}"
+                f"{r.status:<25}{verified:<10}"
+            )
+        return 0
+    finally:
+        store.close()
 
 
 async def _mcp_check(ticker: str) -> int:
@@ -219,6 +267,18 @@ def _describe(result: object) -> str:
     return type(result).__name__
 
 
+def _cmd_eval(out: str) -> int:
+    from pathlib import Path
+
+    from finsight.evals.runner import run_evals, write_report
+
+    report = asyncio.run(run_evals(get_settings()))
+    md, js = write_report(report, Path(out))
+    print(report.to_markdown())
+    print(f"Report written to {md} and {js}")
+    return 0 if report.passed else 1
+
+
 def _cmd_ui(port: int) -> int:
     import subprocess
     from pathlib import Path
@@ -255,6 +315,12 @@ def main(argv: list[str] | None = None) -> int:
     research.add_argument("--out", help="write the memo to this Markdown file")
     mcp_check = sub.add_parser("mcp-check", help="run the MCP servers and call each tool")
     mcp_check.add_argument("ticker", help="e.g. AAPL (or DEMO in demo mode)")
+    history = sub.add_parser("history", help="list saved research runs or show one memo")
+    history.add_argument("--ticker", help="only runs for this ticker")
+    history.add_argument("--show", metavar="RUN_ID", help="print the saved memo of one run")
+    history.add_argument("--limit", type=int, default=20)
+    ev = sub.add_parser("eval", help="run the evaluation suite and write a report")
+    ev.add_argument("--out", default="eval_results", help="folder for the report files")
     ui = sub.add_parser("ui", help="open the Streamlit dashboard in your browser")
     ui.add_argument("--port", type=int, default=8501)
     args = parser.parse_args(argv)
@@ -275,6 +341,10 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_analyze(args.ticker)
     if args.command == "research":
         return asyncio.run(_research(args.ticker, args.out))
+    if args.command == "history":
+        return _cmd_history(args.ticker, args.show, args.limit)
+    if args.command == "eval":
+        return _cmd_eval(args.out)
     if args.command == "ui":
         return _cmd_ui(args.port)
     if args.command == "mcp-check":

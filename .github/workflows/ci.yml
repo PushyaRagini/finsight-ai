@@ -13,6 +13,17 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FINSIGHT_DEMO_MODE: "true"  # CI never needs real API keys
+      TEST_POSTGRES_URL: postgresql://finsight:finsight-ci@localhost:5432/finsight_test
+    services:
+      postgres:  # throwaway database for the run-history tests
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: finsight
+          POSTGRES_PASSWORD: finsight-ci
+          POSTGRES_DB: finsight_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U finsight" --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2  # this action publishes exact tags only
@@ -20,12 +31,33 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - name: Install dependencies
-        run: uv sync --locked
+        run: uv sync --locked --all-extras
       - name: Lint
         run: uv run ruff check . && uv run ruff format --check .
       - name: Type-check
         run: uv run mypy
-      - name: Tests
+      - name: Tests (unit, integration, PostgreSQL)
         run: uv run pytest
+      - name: Evaluation suite
+        run: uv run finsight eval --out eval_results
       - name: Demo fixture smoke test
         run: uv run finsight demo-check
+
+  docker:
+    # Builds and smoke-tests the image. Nothing is pushed or published.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: docker build -t finsight-ai:ci .
+      - name: Run a demo research inside the container
+        run: docker run --rm finsight-ai:ci finsight research DEMO --out /app/data/memo.md
+      - name: Dashboard health check
+        run: |
+          docker run -d --name finsight -p 8501:8501 finsight-ai:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8501/_stcore/health && exit 0
+            sleep 2
+          done
+          docker logs finsight
+          exit 1

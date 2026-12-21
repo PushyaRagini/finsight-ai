@@ -1,97 +1,67 @@
 # FinSight AI — Multi-Agent Financial Research Analyst
 
-FinSight AI researches publicly traded US companies and writes **evidence-grounded
-research memos**. Specialised AI agents gather SEC filings, earnings commentary and market
-data, deterministic Python code computes the numbers, a writer agent drafts the memo, and a
-critic agent checks every claim against the retrieved evidence before it is shown.
+FinSight AI researches US-listed companies and writes **evidence-grounded research memos**.
+Seven agents gather SEC filings, earnings commentary and market data through MCP servers,
+deterministic Python computes every number, a writer agent drafts the memo, and a Critic
+agent checks every claim against the retrieved evidence before anything is shown.
 
-> **Status: Phases 1–6 of 7 are complete** (foundation, data clients, MCP servers,
-> financial analysis, agents, dashboard). Evals and Docker come next. See
-> [the implementation plan](docs/IMPLEMENTATION_PLAN.md).
+> ⚠️ Educational project. Not investment advice. No trading and no personalised
+> recommendations. Every memo carries a disclaimer.
 
-> ⚠️ Educational project. Not investment advice. No trading or personalised recommendations.
+**Status:** all 7 planned phases are complete ([plan](docs/IMPLEMENTATION_PLAN.md)). Live
+Claude calls have not been tested yet (see [Limitations](#limitations)).
+
+## What it does
+
+* **Ticker in, memo out.** You type a ticker and get a memo with a summary, sections,
+  bull and bear findings, a table of the calculations used, data gaps and numbered sources.
+* **Every claim is labelled** as a *Fact* (a source states it), a *Calculation* (FinSight
+  computed it from cited data) or an *Interpretation* (judgement built on named claims).
+* **No invented numbers or citations.** The Critic checks in code that every cited source
+  was actually retrieved, that every %, $ and x value matches a source, and that
+  interpretations add no new numbers. Claims that still fail after two revisions are
+  removed, and the memo says so.
+* **Safe with untrusted text.** Retrieved documents are sanitised, scanned for prompt
+  injection, wrapped as data for the model, and flagged passages are never used.
+* **Free data:** SEC EDGAR, Stooq prices (free key), and transcripts you may use or the
+  SEC-filed earnings release. When a source is down, the memo says what is missing.
+* **Demo mode** runs everything offline on a clearly labelled synthetic company.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    UI[CLI / Streamlit dashboard] --> SUP[Supervisor agent]
-    SUP -->|parallel| SEC[SEC research agent]
-    SUP -->|parallel| ERN[Earnings agent]
-    SUP -->|parallel| MKT[Market research agent]
-    SEC <-->|MCP| SECS[(SEC EDGAR MCP server)]
-    ERN <-->|MCP| TRS[(Transcripts MCP server)]
-    MKT <-->|MCP| MKS[(Market data MCP server)]
-    SEC & ERN & MKT --> ES[(Evidence store)]
-    ES --> FIN[Financial analysis agent<br/>deterministic Python]
-    FIN --> WR[Memo writer agent]
-    WR --> CR{Critic agent}
-    CR -->|unsupported claims,<br/>bounded retries| WR
-    CR -->|approved or retries used up| FINAL[Finalize: drop unverified claims]
+    UI[Streamlit dashboard / CLI] --> SUP[Supervisor]
+    SUP -->|parallel| SEC[SEC research]
+    SUP -->|parallel| ERN[Earnings]
+    SUP -->|parallel| MKT[Market research]
+    SEC <-->|MCP| SECS[(SEC EDGAR server)]
+    ERN <-->|MCP| TRS[(Commentary server)]
+    MKT <-->|MCP| MKS[(Market data server)]
+    SEC & ERN & MKT --> ES[(Shared state +<br/>evidence store)]
+    ES --> FIN[Financial analysis<br/>deterministic Python]
+    FIN --> WR[Memo writer<br/>Claude]
+    WR --> CR{Critic<br/>code checks + Claude review}
+    CR -->|failed claims,<br/>max 2 revisions| WR
+    CR -->|approved or<br/>revisions used up| FINAL[Finalize:<br/>drop unverified claims]
     FINAL --> OUT[Memo + citations]
+    OUT --> DB[(Run history<br/>SQLite / PostgreSQL)]
     OUT --> UI
 ```
 
+| Layer | Technology | Where |
+|---|---|---|
+| Agents and workflow | LangGraph 1.3 (shared state, parallel fan-out, conditional routing, bounded loop) | `src/finsight/agents/` |
+| Language model | Claude via the official `anthropic` SDK (structured output, adaptive thinking, fallbacks); optional OpenAI-compatible endpoint; offline demo writer | `src/finsight/llm/` |
+| Tools | Three MCP servers + a validating client (official `mcp` SDK) | `src/finsight/mcp_servers/`, `mcp_client.py` |
+| Data | SEC EDGAR, Stooq, transcripts / 8-K releases; rate limits, retries, SQLite cache | `src/finsight/data/` |
+| Numbers | Deterministic metrics with formulas and evidence trails; rule-based risk flags | `src/finsight/analysis/` |
+| UI | Streamlit + Plotly | `src/finsight/ui/` |
+| Storage | SQLAlchemy 2.1; SQLite default, PostgreSQL option | `src/finsight/storage.py` |
+| Evals | Planted-error Critic eval + end-to-end scenarios | `src/finsight/evals/` |
 
-## What exists today (Phase 1)
-
-* Typed settings from environment variables, with demo mode on by default and secrets kept
-  out of logs and printouts.
-* A logger that masks anything that looks like an API key.
-* Pydantic models for evidence, reported facts, price history, calculated metrics, memo
-  claims (fact / calculation / interpretation) and critic verdicts.
-* An evidence store that detects fabricated citations and metrics.
-* A **synthetic** demo fixture for a fictional company, *Demo Analytics Corp.* (`DEMO`).
-* A small CLI, unit tests, lint + strict type checks, and a GitHub Actions workflow.
-
-## What exists today (Phase 2)
-
-* A shared HTTP layer with per-source rate limits, retries with backoff (honouring
-  `Retry-After`), a SQLite response cache and secret-safe request logging.
-* **SEC EDGAR client**: ticker → company, recent 10-K/10-Q/8-K filings, and normalised XBRL
-  facts (revenue, margins, cash flow, balance sheet, EPS) with restatement handling.
-* **Market data** from Stooq (needs a free key) with clear "unavailable" handling.
-* **Management commentary** from your own transcripts or the company's SEC-filed earnings
-  press release, never scraped transcripts.
-* Demo-mode versions of every source, and `finsight fetch TICKER` to try them.
-
-## What exists today (Phase 3)
-
-* Three **MCP servers** (`sec`, `market`, `commentary`) built with the official MCP SDK,
-  runnable over stdio by any MCP host ([details](docs/mcp.md)).
-* An MCP client for the agents that re-validates every result and does not trust servers.
-* **Prompt-injection defences**: retrieved text is sanitised and instruction-like content is
-  flagged (the demo data contains a planted attack that is caught).
-* `finsight mcp-check TICKER` launches the servers and calls every tool.
-
-## What exists today (Phase 4)
-
-* **Deterministic financial analysis**: growth, margins, returns, free cash flow, leverage,
-  volatility, drawdown and P/E, each with its formula and source evidence
-  ([catalogue](docs/metrics.md)). Missing inputs give "n/a" with a reason, never a guess.
-* Rule-based **risk flags** (net loss, revenue decline, high leverage, margin compression…).
-* `finsight analyze TICKER` prints the full analysis.
-
-## What exists today (Phase 5)
-
-* Seven agents wired into a **LangGraph** workflow: the three research agents run in
-  parallel, routing is conditional, and the writer/critic revision loop is bounded
-  ([details](docs/agents.md)).
-* A model layer: **Claude** via the official Anthropic SDK (structured output, adaptive
-  thinking, server-side fallbacks), an optional OpenAI-compatible endpoint, and an offline
-  demo provider that needs no key.
-* The **Critic** checks every claim in code (citations exist, every number matches a source)
-  and asks a model whether text passages really support factual claims. Claims that still
-  fail after the last revision are removed and the memo says so.
-* `finsight research TICKER --out memo.md` writes a Markdown memo with labelled claims,
-  calculations, bull/bear points, data gaps and numbered sources.
-
-## What exists today (Phase 6)
-
-* A **Streamlit dashboard** (`uv run finsight ui`): ticker search, live agent progress,
-  headline metrics, price/revenue/margin charts, every metric with its formula and
-  sources, bull vs bear findings, numbered citations with links, Critic results, and memo
-  download (Markdown or JSON) ([details](docs/phases/phase-6-dashboard.md)).
+More detail: [agents](docs/agents.md), [MCP](docs/mcp.md), [metrics](docs/metrics.md),
+[transcripts](docs/transcripts.md), and one report per phase in [docs/phases](docs/phases).
 
 ## Quick start (Mac + VS Code)
 
@@ -104,75 +74,132 @@ git clone https://github.com/PushyaRagini/finsight-ai.git
 cd finsight-ai
 uv sync
 
-# 3. Optional: create your local settings file
-cp .env.example .env
-
-# 4. Try it
-uv run finsight info         # shows configuration (never prints secret values)
-uv run finsight demo-check   # loads the synthetic demo data
-uv run finsight fetch DEMO   # runs every data source on the demo company
-uv run finsight mcp-check DEMO   # same, through the MCP servers
-uv run finsight analyze DEMO     # financial metrics and risk flags
-uv run finsight research DEMO --out demo_memo.md   # the full multi-agent workflow
-uv run finsight ui           # opens the dashboard at http://localhost:8501
-uv run pytest                # runs the tests
-```
-
-### Live data (optional, free)
-
-In `.env` set `FINSIGHT_DEMO_MODE=false` and `FINSIGHT_SEC_USER_AGENT="FinSightAI you@example.com"`
-(the SEC requires a contact email). Optionally add a free `FINSIGHT_STOOQ_API_KEY` for prices.
-
-```bash
-uv run finsight fetch AAPL
-```
-
-To have Claude write the memo, also set `FINSIGHT_LLM_PROVIDER=anthropic` and your
-`ANTHROPIC_API_KEY` (from the Claude Console; API usage is billed by Anthropic). Then:
-
-```bash
-uv run finsight research AAPL --out aapl_memo.md
+# 3. Try it in demo mode (no keys needed)
+uv run finsight ui                       # dashboard at http://localhost:8501
+uv run finsight research DEMO --out demo_memo.md
+uv run finsight history                  # saved runs
+uv run finsight eval                     # evaluation suite
+uv run pytest                            # tests
 ```
 
 Open the folder in VS Code and accept the recommended extensions (Python, Ruff, Mypy).
 Pick `.venv/bin/python` as the interpreter if prompted.
 
+### Other commands
+
+| Command | What it does |
+|---|---|
+| `finsight info` | Shows the configuration (never prints secret values) |
+| `finsight fetch TICKER` | Runs every data source and summarises what came back |
+| `finsight mcp-check TICKER` | Launches the MCP servers over stdio and calls every tool |
+| `finsight analyze TICKER` | Prints all metrics and risk flags |
+| `finsight history --show RUN_ID` | Prints a saved memo |
+
+### Live mode
+
+```bash
+cp .env.example .env
+```
+
+Then set in `.env`:
+
+* `FINSIGHT_DEMO_MODE=false`
+* `FINSIGHT_SEC_USER_AGENT="FinSightAI you@example.com"` (the SEC requires a contact email)
+* `FINSIGHT_LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY=...` from the
+  the Claude Console. API usage is billed by Anthropic.
+* Optional: `FINSIGHT_STOOQ_API_KEY` (free) for prices.
+
+```bash
+uv run finsight research AAPL --out aapl_memo.md
+```
+
+### Docker
+
+```bash
+docker compose up                       # dashboard at http://localhost:8501, demo mode
+```
+
+Put your settings in `.env` for live mode; the file is read at run time and never copied
+into the image. For PostgreSQL run history, use `docker compose --profile postgres up`
+and set `FINSIGHT_DATABASE_URL=postgresql://finsight:finsight-local@db:5432/finsight`.
+The compose file only listens on `127.0.0.1` and its database password is for local use.
+
+## Evaluation
+
+`finsight eval` runs two suites on the synthetic demo data and writes a Markdown and
+JSON report. CI runs it on every push. Latest report: [docs/eval-report.md](docs/eval-report.md).
+
+* **Critic, planted errors:** one error at a time is planted in a verified memo: a wrong
+  percentage, a fabricated source, an unknown or uncomputed metric, a citation of the
+  prompt-injection passage, a new number in an interpretation, and advice wording.
+  Result: 56 of 56 caught, 0 correct claims wrongly rejected.
+* **Known blind spot, measured on purpose:** changing "grew" to "fell" while keeping
+  the right number is **not** caught (0 of 2). The code checks verify numbers, not the
+  meaning of the words around them.
+* **End-to-end scenarios:** normal run, a writer that keeps making the same error,
+  no transcript, a price-provider outage, and unknown or malformed tickers. Each ends with
+  the expected status, 100% citation and metric accuracy, no unsupported claims in
+  published memos, and the injection passage never cited or echoed.
+
+These numbers come from the **offline demo writer**, so they measure the pipeline's
+grounding and safety checks, not Claude's writing. Running `finsight eval` with
+`FINSIGHT_LLM_PROVIDER=anthropic` evaluates Claude on the same scenarios (billed calls).
+
+## Testing and CI
+
+* `uv run pytest`: unit, integration (MCP servers as real subprocesses, the full graph,
+  the Streamlit page via `AppTest`) and eval tests. PostgreSQL tests run when
+  `TEST_POSTGRES_URL` is set. Live SEC tests are opt-in (`-m network`).
+* Ruff (format and lint) and mypy in strict mode.
+* GitHub Actions: lint, types, tests against a PostgreSQL service, the eval suite, and a
+  Docker build with a smoke test. Nothing is pushed or deployed.
+
 ## Project layout
 
 ```
 src/finsight/
-  config.py            settings from env vars (SecretStr for keys)
-  logging_config.py    logging with secret redaction
-  evidence_store.py    evidence registry + citation checks
-  data/                HTTP layer, SEC / Stooq / commentary clients, demo sources
-  mcp_servers/         MCP servers exposing the data sources as tools
-  mcp_client.py        MCP client used by the agents
-  security/            prompt-injection sanitising and detection
-  analysis/            deterministic metrics and risk flags
-  llm/                 Claude, OpenAI-compatible and offline demo model providers
-  agents/              the seven agents, Critic checks, prompts and the LangGraph graph
-  report.py            renders a memo as Markdown
-  ui/                  Streamlit dashboard (app.py) and its table/chart helpers (view.py)
-  models/              Pydantic domain models
-  demo/                demo-mode loader + synthetic fixture
-  cli.py               `finsight` command
-scripts/make_demo_fixture.py   regenerates the synthetic fixture
-tests/unit/, tests/data/   unit tests (tests/data/test_live_sec.py hits the real SEC; opt-in)
-docs/                  plan and per-phase reports
+  agents/          the seven agents, Critic checks, prompts, LangGraph graph
+  llm/             Claude, OpenAI-compatible and offline demo providers
+  mcp_servers/     MCP servers exposing the data sources as tools
+  mcp_client.py    MCP client used by the agents (re-validates every result)
+  data/            HTTP layer, SEC / Stooq / commentary clients, demo sources
+  analysis/        deterministic metrics and risk flags
+  security/        prompt-injection sanitising and detection
+  models/          Pydantic domain models (evidence, facts, claims, memo, critic)
+  ui/              Streamlit dashboard and its table/chart helpers
+  evals/           evaluation suites and report
+  storage.py       run history (SQLAlchemy)
+  report.py        Markdown memo renderer
+  config.py        settings from environment variables (keys are SecretStr)
+  demo/            synthetic demo fixture
+tests/             unit, integration, UI and eval tests
+docs/              design notes, per-phase reports, latest eval report
 ```
 
-## Data sources
+## Security notes
 
-Free sources only: SEC EDGAR (filings and XBRL, requires a contact email in the User-Agent),
-Stooq (historical prices, free key), and management commentary from transcripts you are
-allowed to use or the SEC-filed earnings press release ([details](docs/transcripts.md)).
-When a source is unavailable the memo says so instead of guessing.
+* API keys come only from environment variables or `.env` (git-ignored), are stored as
+  `SecretStr`, are masked in logs, and are never passed to MCP server subprocesses.
+* Retrieved text is untrusted: sanitised, scanned, wrapped as data, and excluded when
+  flagged. Model output is schema-validated and checked by the Critic.
+* The Docker image runs as a non-root user and contains no secrets.
+
+## Limitations
+
+* **Live Claude has not been tested.** The Claude provider is tested against a fake client
+  only. The first run with a real key is its first live test, and prompts may need tuning.
+* Stooq prices need a free key and were not testable from the build environment; without
+  prices, market and valuation metrics show n/a.
+* The Critic checks numbers and citations, not wording (see the blind spot above).
+* Metrics use reported XBRL tags; some industries (e.g. banks) show n/a for metrics like
+  gross margin.
+* One research run at a time per dashboard tab; the history schema has no migrations yet.
 
 ## Demo data notice
 
 Everything under `src/finsight/demo/fixtures/` is **synthetic**. Demo Analytics Corp. is a
-fictional company; its filings, numbers, quotes and prices are invented and every item is
-labelled `is_demo=true` with a `demo://` URL.
+fictional company; its filings, numbers, quotes and prices are invented, and every item
+is labelled `is_demo=true` with a `demo://` URL.
 
 ## License
 

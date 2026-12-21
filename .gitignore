@@ -27,3 +27,6 @@ htmlcov/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# Eval output
+/eval_results/

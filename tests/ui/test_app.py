@@ -57,3 +57,13 @@ def test_unknown_ticker_shows_failure(app: AppTest) -> None:
     app.sidebar.button[0].click().run()
     assert not app.exception
     assert any("No memo" in e.value for e in app.error)
+
+
+def test_saved_runs_can_be_reopened(app: AppTest) -> None:
+    app.sidebar.button[0].click().run()
+    history = app.sidebar.selectbox[0]
+    assert len(history.options) == 1 and "DEMO" in history.options[0]
+    history.select_index(0).run()
+    app.sidebar.button[1].click().run()  # "Open"
+    assert not app.exception
+    assert any(s.value.startswith("Saved run: Demo Analytics Corp.") for s in app.subheader)
