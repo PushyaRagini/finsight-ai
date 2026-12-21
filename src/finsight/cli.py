@@ -294,10 +294,15 @@ def _cmd_ui(port: int) -> int:
         "minimal",  # no "Deploy" button
         "--browser.gatherUsageStats",
         "false",
+        "--server.headless",
+        "true",  # skips Streamlit's first-run email prompt
         "--server.port",
         str(port),
     ]
-    print(f"Starting the dashboard at http://localhost:{port} (press Ctrl+C to stop)")
+    print(
+        f"Starting the dashboard. Open http://localhost:{port} in your browser "
+        "(press Ctrl+C here to stop)."
+    )
     try:
         return subprocess.call(cmd)  # noqa: S603  (fixed command, no user-controlled shell)
     except KeyboardInterrupt:  # Ctrl+C is the normal way to stop it: no traceback
