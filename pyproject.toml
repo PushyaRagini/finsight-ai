@@ -1,0 +1,59 @@
+[project]
+name = "finsight"
+version = "0.1.0"
+description = "FinSight AI: a multi-agent financial research analyst that writes evidence-grounded research memos."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx>=0.29,<1",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16,<3",
+    "tenacity>=9.2,<10",
+]
+
+[project.scripts]
+finsight = "finsight.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5,<3",
+    "pytest>=9.2,<10",
+    "pytest-asyncio>=1.5,<2",
+    "ruff>=0.17,<0.18",
+]
+
+[tool.uv.build-backend]
+module-name = "finsight"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers -m 'not network'"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: tests that touch several components together",
+    "network: tests that call real external APIs (skipped by default)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "S"]
+ignore = ["S101"]  # assert is fine in tests
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106"]  # fake keys in tests are intentional
+"scripts/**" = ["S311"]  # non-crypto random is fine for synthetic demo prices
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+packages = ["finsight"]
+mypy_path = "src"

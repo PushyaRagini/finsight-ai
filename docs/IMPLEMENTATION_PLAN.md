@@ -1,0 +1,38 @@
+# FinSight AI — Implementation plan
+
+Dependency versions were checked on PyPI on 2026-12-21. Each phase ends with passing
+tests, a written phase report in `docs/phases/`, and a commit.
+
+| Phase | Goal | Main pieces | Status |
+|---|---|---|---|
+| 1 | **Foundation** | Project layout (uv, Python 3.12), settings + secret handling, redacting logger, Pydantic domain models (evidence, facts, metrics, claims, memo, critic report), evidence store with citation checks, synthetic demo fixture, CLI, unit tests, CI | ✅ Done |
+| 2 | **Data clients** | SEC EDGAR client (submissions, filings index, XBRL companyfacts), market prices client (Stooq, free), transcript provider with "unavailable" handling; shared HTTP layer with rate limiting, retries (tenacity), SQLite cache, logging; demo-mode providers | Next |
+| 3 | **MCP servers + client** | Three MCP servers (`sec`, `market`, `transcripts`) built with the official `mcp` SDK v2; an MCP client the agents use; contract tests | Planned |
+| 4 | **Financial analysis** | Deterministic ratio, growth, margin, leverage, cash-flow, volatility and drawdown functions, each returning a `CalculatedMetric` with formula + inputs | Planned |
+| 5 | **Agents + LangGraph** | Supervisor, SEC, Earnings, Market, Analysis, Memo Writer, Critic; shared state; parallel fan-out of research agents; conditional routing; bounded revision loop; LLM provider layer (Anthropic, OpenAI-compatible, offline demo); prompt-injection defences | Planned |
+| 6 | **Streamlit dashboard** | Ticker search, live agent status, metrics + charts, bull/bear findings, citations, critic results, memo download | Planned |
+| 7 | **Evaluation + shipping** | Citation-accuracy and unsupported-claim evals, integration tests, Dockerfile, finished README with Mermaid diagram, PostgreSQL option | Planned |
+
+## Guiding rules
+
+* **No fabricated numbers or citations.** Numbers come only from retrieved facts or
+  deterministic calculations; every claim cites evidence ids that must exist.
+* **Facts vs. calculations vs. interpretations** are separate, labelled claim types.
+* **Retrieved text is untrusted.** It is never treated as instructions (Phase 5 adds the
+  isolation and detection layers; the demo fixture already contains a test injection).
+* **Demo mode first.** Everything runs on clearly labelled synthetic data without keys.
+* **No trading, no personalised advice.** Every memo carries a disclaimer.
+
+## Current dependency choices
+
+| Package | Version | Why |
+|---|---|---|
+| pydantic | 2.14 | Structured, validated data and LLM outputs |
+| pydantic-settings | 2.16 | Typed settings from env vars / `.env` |
+| httpx | 0.29 | HTTP client (sync + async) for data sources |
+| tenacity | 9.2 | Retries with exponential backoff |
+| pytest / pytest-asyncio | 9.2 / 1.5 | Tests |
+| ruff / mypy | 0.17 / 2.5 | Lint, format, strict type-checking |
+
+Added in later phases: langgraph 1.3, anthropic 2.23, mcp 2.4, streamlit 1.68,
+pandas 3.1, plotly 7.2, sqlalchemy 2.1.
