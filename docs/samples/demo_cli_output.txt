@@ -1,0 +1,14 @@
+$ uv run finsight research DEMO --out demo_memo.md
+  [supervisor        ] succeeded Resolved Demo Analytics Corp.; dispatching SEC, earnings and market research in parallel
+2026-12-21 15:07:24,895 WARNING  finsight.mcp.client: possible prompt injection in EV-TRN-250a947994: ignore_instructions, investment_directive, output_manipulation
+  [earnings          ] succeeded 4 passages, 1 excluded (flagged for possible prompt injection); 6 points extracted
+  [market_research   ] succeeded 260 daily prices
+  [sec_research      ] succeeded 5 filings, 43 XBRL facts
+  [financial_analysis] succeeded 49 metrics computed, 0 risk flags
+  [memo_writer       ] succeeded Draft 0 with 24 claims
+  [critic            ] degraded  Revision 0: 23/24 claims verified, 1 failed
+  [memo_writer       ] succeeded Draft 1 with 24 claims
+  [critic            ] succeeded Revision 1: 24/24 claims verified, approved
+
+Memo written to demo_memo.md (status: published)
+Saved to run history as 315568215114 (see `finsight history`)

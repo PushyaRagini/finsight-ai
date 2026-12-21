@@ -1,6 +1,6 @@
 # FinSight AI evaluation report
 
-_Generated 2026-12-21 08:08 UTC · writer: demo · data: synthetic demo fixture (Demo Analytics Corp., fictional)_
+_Generated 2026-12-21 15:07 UTC · writer: demo · data: synthetic demo fixture (Demo Analytics Corp., fictional)_
 
 **Overall: PASS**
 

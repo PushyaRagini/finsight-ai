@@ -1,10 +1,11 @@
-"""Research run history in a SQL database (SQLite by default, PostgreSQL optional).
+"""Research run history in a local SQLite database.
 
 One row per research run: the ticker, status, Critic summary, and the finished memo as
 Markdown and JSON, so past memos can be listed and downloaded again without re-running.
 
-The schema is created with ``create_all`` on first use. That is enough for one table;
-a project with evolving schemas would add Alembic migrations.
+SQLAlchemy keeps the code database-agnostic: moving to a server database later would be a
+URL and driver change, not a rewrite. The schema is created with ``create_all`` on first
+use, which is enough for one table.
 """
 
 from __future__ import annotations
@@ -70,13 +71,6 @@ class RunRecord(RunSummary):
     errors: list[str]
 
 
-def normalize_url(url: str) -> str:
-    """Use the psycopg 3 driver for plain ``postgresql://`` URLs."""
-    if url.startswith("postgresql://"):
-        return "postgresql+psycopg://" + url.removeprefix("postgresql://")
-    return url
-
-
 def _summary(row: ResearchRunRow) -> dict[str, Any]:
     created = row.created_at
     if created.tzinfo is None:  # SQLite drops the timezone; we always store UTC
@@ -99,7 +93,7 @@ def _summary(row: ResearchRunRow) -> dict[str, Any]:
 
 class RunStore:
     def __init__(self, database_url: str) -> None:
-        url = normalize_url(database_url)
+        url = database_url
         if url.startswith("sqlite:///") and url != "sqlite:///:memory:":
             Path(url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
         self.engine: Engine = create_engine(url, pool_pre_ping=True)

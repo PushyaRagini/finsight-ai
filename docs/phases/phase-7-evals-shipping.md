@@ -1,5 +1,9 @@
 # Phase 7 — Evaluation, storage and shipping
 
+> **Update (2026-12-21):** to keep this a lean portfolio project, the PostgreSQL option
+> described below (psycopg extra, compose profile, CI database service) was later removed.
+> Run history uses SQLite only; SQLAlchemy keeps a server database a small change.
+
 ## 1. What was built
 * **Run history** (`storage.py`): every research run is saved with its status, Critic
   summary and memo (Markdown and JSON). SQLite by default; PostgreSQL through

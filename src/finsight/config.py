@@ -67,8 +67,7 @@ class Settings(BaseSettings):
     transcripts_dir: Path | None = None
 
     # --- Infrastructure -------------------------------------------------------
-    # Research run history. SQLite by default; PostgreSQL with
-    # postgresql+psycopg://user:password@host:5432/dbname (install the `postgres` extra).
+    # Research run history (a local SQLite file; no database server needed).
     database_url: str = "sqlite:///data/finsight.db"
     save_runs: bool = True
     cache_dir: Path = Path("data/cache")
@@ -97,8 +96,8 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def _check_database_url(cls, value: str) -> str:
-        if not value.startswith(("sqlite:///", "postgresql://", "postgresql+psycopg://")):
-            raise ValueError("database_url must be a sqlite:/// or postgresql:// URL")
+        if not value.startswith("sqlite:///"):
+            raise ValueError("database_url must be a sqlite:/// URL")
         return value
 
     @model_validator(mode="after")
@@ -136,7 +135,7 @@ class Settings(BaseSettings):
             "sec_user_agent_set": bool(self.sec_user_agent),
             "stooq_api_key_set": self.stooq_api_key is not None,
             "transcripts_dir": str(self.transcripts_dir) if self.transcripts_dir else None,
-            "database_url": self.database_url.split("@")[-1],  # drop any credentials
+            "database_url": self.database_url,
             "max_revision_loops": self.max_revision_loops,
         }
 

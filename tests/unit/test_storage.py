@@ -1,9 +1,8 @@
-"""Run history storage. SQLite always; PostgreSQL when TEST_POSTGRES_URL is set (CI)."""
+"""Run history storage (SQLite)."""
 
 from __future__ import annotations
 
 import asyncio
-import os
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +10,7 @@ import pytest
 
 from finsight.agents import run_research
 from finsight.config import Settings
-from finsight.storage import RunStore, normalize_url
+from finsight.storage import RunStore
 
 
 @pytest.fixture(scope="module")
@@ -48,18 +47,3 @@ def test_failed_run_is_saved(tmp_path: Path) -> None:
     record = store.get(store.save(failed, None, Settings()))
     assert record is not None and record.status == "failed" and record.errors
     assert record.memo_markdown is None
-
-
-def test_postgres_urls_use_psycopg3() -> None:
-    assert normalize_url("postgresql://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
-    assert normalize_url("sqlite:///x.db") == "sqlite:///x.db"
-
-
-@pytest.mark.integration
-@pytest.mark.skipif(not os.environ.get("TEST_POSTGRES_URL"), reason="TEST_POSTGRES_URL not set")
-def test_postgres_roundtrip(final: dict[str, Any]) -> None:
-    store = RunStore(os.environ["TEST_POSTGRES_URL"])
-    with store.engine.begin() as conn:  # start from an empty table
-        conn.exec_driver_sql("DELETE FROM research_runs")
-    _roundtrip(store, final)
-    store.close()

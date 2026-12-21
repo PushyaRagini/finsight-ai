@@ -46,9 +46,8 @@ def test_secrets_never_appear_in_repr_or_summary(monkeypatch: pytest.MonkeyPatch
     assert s.public_summary()["anthropic_api_key_set"] is True
 
 
-def test_database_url_credentials_hidden_and_validated() -> None:
-    s = Settings(database_url="postgresql://user:pw@db.internal:5432/finsight")
-    assert "pw" not in str(s.public_summary()["database_url"])
+def test_database_url_must_be_sqlite() -> None:
+    assert Settings(database_url="sqlite:///tmp/x.db").database_url == "sqlite:///tmp/x.db"
     with pytest.raises(ValidationError):
         Settings(database_url="mysql://x")
 

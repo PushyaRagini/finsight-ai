@@ -11,9 +11,9 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 # dependencies first, so code changes don't invalidate this layer
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --locked --no-dev --extra postgres --no-install-project
+RUN uv sync --locked --no-dev --no-install-project
 COPY src ./src
-RUN uv sync --locked --no-dev --extra postgres --no-editable
+RUN uv sync --locked --no-dev --no-editable
 
 # --- runtime stage: only the virtual environment, run as a non-root user -------------------
 FROM python:3.12-slim
