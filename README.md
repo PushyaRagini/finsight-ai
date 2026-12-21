@@ -5,16 +5,17 @@ research memos**. Specialised AI agents gather SEC filings, earnings commentary 
 data, deterministic Python code computes the numbers, a writer agent drafts the memo, and a
 critic agent checks every claim against the retrieved evidence before it is shown.
 
-> **Status: Phases 1–4 of 7 are complete** (foundation, data clients, MCP servers,
-> financial analysis). The agents and dashboard are built in later phases. See [the implementation plan](docs/IMPLEMENTATION_PLAN.md).
+> **Status: Phases 1–5 of 7 are complete** (foundation, data clients, MCP servers,
+> financial analysis, agents). The dashboard, evals and Docker come next. See
+> [the implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
 > ⚠️ Educational project. Not investment advice. No trading or personalised recommendations.
 
-## Architecture (target)
+## Architecture
 
 ```mermaid
 flowchart LR
-    UI[Streamlit dashboard] --> SUP[Supervisor agent]
+    UI[CLI / Streamlit dashboard] --> SUP[Supervisor agent]
     SUP -->|parallel| SEC[SEC research agent]
     SUP -->|parallel| ERN[Earnings agent]
     SUP -->|parallel| MKT[Market research agent]
@@ -26,9 +27,12 @@ flowchart LR
     FIN --> WR[Memo writer agent]
     WR --> CR{Critic agent}
     CR -->|unsupported claims,<br/>bounded retries| WR
-    CR -->|approved| OUT[Memo + citations]
+    CR -->|approved or retries used up| FINAL[Finalize: drop unverified claims]
+    FINAL --> OUT[Memo + citations]
     OUT --> UI
 ```
+
+The Streamlit dashboard arrives in Phase 6; today the workflow runs from the CLI.
 
 ## What exists today (Phase 1)
 
@@ -69,6 +73,20 @@ flowchart LR
 * Rule-based **risk flags** (net loss, revenue decline, high leverage, margin compression…).
 * `finsight analyze TICKER` prints the full analysis.
 
+## What exists today (Phase 5)
+
+* Seven agents wired into a **LangGraph** workflow: the three research agents run in
+  parallel, routing is conditional, and the writer/critic revision loop is bounded
+  ([details](docs/agents.md)).
+* A model layer: **Claude** via the official Anthropic SDK (structured output, adaptive
+  thinking, server-side fallbacks), an optional OpenAI-compatible endpoint, and an offline
+  demo provider that needs no key.
+* The **Critic** checks every claim in code (citations exist, every number matches a source)
+  and asks a model whether text passages really support factual claims. Claims that still
+  fail after the last revision are removed and the memo says so.
+* `finsight research TICKER --out memo.md` writes a Markdown memo with labelled claims,
+  calculations, bull/bear points, data gaps and numbered sources.
+
 ## Quick start (Mac + VS Code)
 
 ```bash
@@ -89,6 +107,7 @@ uv run finsight demo-check   # loads the synthetic demo data
 uv run finsight fetch DEMO   # runs every data source on the demo company
 uv run finsight mcp-check DEMO   # same, through the MCP servers
 uv run finsight analyze DEMO     # financial metrics and risk flags
+uv run finsight research DEMO --out demo_memo.md   # the full multi-agent workflow
 uv run pytest                # runs the tests
 ```
 
@@ -99,6 +118,13 @@ In `.env` set `FINSIGHT_DEMO_MODE=false` and `FINSIGHT_SEC_USER_AGENT="FinSightA
 
 ```bash
 uv run finsight fetch AAPL
+```
+
+To have Claude write the memo, also set `FINSIGHT_LLM_PROVIDER=anthropic` and your
+`ANTHROPIC_API_KEY` (from the Claude Console; API usage is billed by Anthropic). Then:
+
+```bash
+uv run finsight research AAPL --out aapl_memo.md
 ```
 
 Open the folder in VS Code and accept the recommended extensions (Python, Ruff, Mypy).
@@ -116,6 +142,9 @@ src/finsight/
   mcp_client.py        MCP client used by the agents
   security/            prompt-injection sanitising and detection
   analysis/            deterministic metrics and risk flags
+  llm/                 Claude, OpenAI-compatible and offline demo model providers
+  agents/              the seven agents, Critic checks, prompts and the LangGraph graph
+  report.py            renders a memo as Markdown
   models/              Pydantic domain models
   demo/                demo-mode loader + synthetic fixture
   cli.py               `finsight` command

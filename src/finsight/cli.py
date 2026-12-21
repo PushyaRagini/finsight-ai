@@ -5,8 +5,7 @@
 * ``finsight fetch TICKER``  run every data source for a ticker and summarise the result
 * ``finsight mcp-check TICKER``  launch the MCP servers over stdio and call every tool
 * ``finsight analyze TICKER``  compute financial metrics and risk flags
-
-Later phases add ``finsight research TICKER``.
+* ``finsight research TICKER``  run the full multi-agent workflow and write a memo
 """
 
 from __future__ import annotations
@@ -16,6 +15,7 @@ import asyncio
 import json
 import sys
 from datetime import date, timedelta
+from typing import Any
 
 from finsight import __version__
 from finsight.config import get_settings
@@ -138,6 +138,39 @@ def _cmd_analyze(ticker: str) -> int:
     return 0
 
 
+async def _research(ticker: str, out: str | None) -> int:
+    from pathlib import Path
+
+    from finsight.agents import stream_research
+    from finsight.report import memo_to_markdown
+
+    final: dict[str, Any] = {}
+    async for node, update in stream_research(ticker):
+        if node == "__final__":
+            final = update
+            continue
+        for run in (update.get("agent_runs") or {}).values():
+            print(f"  [{run.agent.value:<18}] {run.status.value:<9} {run.message}")
+    memo = final.get("memo")
+    status = str(final.get("status", "failed"))
+    if memo is None:
+        print(f"Research failed: {'; '.join(final.get('errors') or []) or 'no memo produced'}")
+        return 1
+    markdown = memo_to_markdown(
+        memo,
+        final.get("evidence") or {},
+        final.get("analysis"),
+        final.get("critic_reports"),
+        status,
+    )
+    if out:
+        Path(out).write_text(markdown, encoding="utf-8")
+        print(f"\nMemo written to {out} (status: {status})")
+    else:
+        print("\n" + markdown)
+    return 0
+
+
 async def _mcp_check(ticker: str) -> int:
     from finsight.mcp_client import ResearchToolClient  # imported lazily: starts subprocesses
 
@@ -195,6 +228,9 @@ def main(argv: list[str] | None = None) -> int:
     fetch.add_argument("ticker", help="e.g. AAPL (or DEMO in demo mode)")
     analyze_cmd = sub.add_parser("analyze", help="compute metrics and risk flags")
     analyze_cmd.add_argument("ticker", help="e.g. AAPL (or DEMO in demo mode)")
+    research = sub.add_parser("research", help="run the multi-agent workflow, write a memo")
+    research.add_argument("ticker", help="e.g. AAPL (or DEMO in demo mode)")
+    research.add_argument("--out", help="write the memo to this Markdown file")
     mcp_check = sub.add_parser("mcp-check", help="run the MCP servers and call each tool")
     mcp_check.add_argument("ticker", help="e.g. AAPL (or DEMO in demo mode)")
     args = parser.parse_args(argv)
@@ -213,6 +249,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_fetch(args.ticker)
     if args.command == "analyze":
         return _cmd_analyze(args.ticker)
+    if args.command == "research":
+        return asyncio.run(_research(args.ticker, args.out))
     if args.command == "mcp-check":
         return asyncio.run(_mcp_check(args.ticker))
     return _cmd_demo_check()

@@ -44,7 +44,12 @@ class Settings(BaseSettings):
         default=None,
         validation_alias="ANTHROPIC_API_KEY",  # the standard name used by Anthropic's SDK
     )
-    anthropic_model: str = "claude-sonnet-5-5"
+    anthropic_model: str = "claude-opus-5-5"
+    anthropic_effort: str = Field(default="high", pattern=r"^(low|medium|high|xhigh|max)$")
+    anthropic_fallbacks: bool = Field(
+        default=True, description="Retry policy-declined requests on Anthropic's default fallback"
+    )
+    llm_max_tokens: int = Field(default=16000, ge=1024, le=64000)
     openai_compatible_api_key: SecretStr | None = None
     openai_compatible_base_url: str | None = None
     openai_compatible_model: str | None = None
@@ -72,6 +77,11 @@ class Settings(BaseSettings):
 
     # --- Agent workflow -------------------------------------------------------
     max_revision_loops: int = Field(default=2, ge=0, le=5)
+    demo_show_revision: bool = Field(
+        default=True,
+        description="In demo mode, the first draft contains one deliberately wrong number so "
+        "the Critic's revision loop can be seen. Clearly labelled; never used in live mode.",
+    )
 
     @field_validator("log_level")
     @classmethod
