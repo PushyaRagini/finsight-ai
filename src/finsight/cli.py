@@ -297,7 +297,12 @@ def _cmd_ui(port: int) -> int:
         "--server.port",
         str(port),
     ]
-    return subprocess.call(cmd)  # noqa: S603  (fixed command, no user-controlled shell)
+    print(f"Starting the dashboard at http://localhost:{port} (press Ctrl+C to stop)")
+    try:
+        return subprocess.call(cmd)  # noqa: S603  (fixed command, no user-controlled shell)
+    except KeyboardInterrupt:  # Ctrl+C is the normal way to stop it: no traceback
+        print("\nDashboard stopped.")
+        return 0
 
 
 def main(argv: list[str] | None = None) -> int:
