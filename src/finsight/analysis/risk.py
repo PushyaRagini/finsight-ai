@@ -137,14 +137,15 @@ def evaluate_risks(result: AnalysisResult, latest_fy: int | None) -> list[RiskFl
 
     if latest_fy is not None:
         for kind in ("gross", "operating"):
-            cur_name, prev_name = f"{kind}_margin_fy{latest_fy}", f"{kind}_margin_fy{latest_fy - 1}"
+            prior_fy = latest_fy - 1
+            cur_name, prev_name = f"{kind}_margin_fy{latest_fy}", f"{kind}_margin_fy{prior_fy}"
             cur, prev = result.value(cur_name), result.value(prev_name)
             if cur is not None and prev is not None and cur - prev < -MARGIN_COMPRESSION_PP:
                 flags.append(
                     RiskFlag(
                         code=f"{kind}_margin_compression",
                         severity=RiskSeverity.MEDIUM,
-                        rule=f"{kind}_margin FY{latest_fy} - FY{latest_fy - 1} < -2 percentage points",
+                        rule=f"{kind}_margin FY{latest_fy} - FY{prior_fy} < -2 percentage points",
                         metric_names=[cur_name, prev_name],
                         description=f"{kind.capitalize()} margin fell by "
                         f"{(prev - cur) * 100:.1f} percentage points in FY{latest_fy}.",
