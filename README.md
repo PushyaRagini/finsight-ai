@@ -8,7 +8,7 @@ agent before it is shown.**
 ![LangGraph](https://img.shields.io/badge/LangGraph-1.3-green)
 ![MCP](https://img.shields.io/badge/MCP-2.4-purple)
 ![Tests](https://img.shields.io/badge/tests-204%20passing-brightgreen)
-![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)
+![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
 Runs **free and offline in demo mode** (no API keys). Claude is an optional live writer.
 
@@ -269,4 +269,6 @@ prompt-injection passage to demonstrate the defences.
 
 ## License
 
-MIT
+Copyright (c) 2026 PushyaRagini. All rights reserved. You may view and run this project to
+evaluate my work; copying, modifying or redistributing it requires my written permission.
+See [LICENSE](LICENSE).
