@@ -15,7 +15,7 @@ jobs:
       FINSIGHT_DEMO_MODE: "true"  # CI never needs real API keys
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2  # this action publishes exact tags only
         with:
           python-version: "3.12"
           enable-cache: true
