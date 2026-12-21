@@ -31,13 +31,11 @@ def _line(claim: Claim, numbering: dict[str, int]) -> str:
     )
 
 
-def memo_to_markdown(
-    memo: ResearchMemo,
-    evidence: Mapping[str, Evidence],
-    analysis: AnalysisResult | None = None,
-    critic_reports: list[CriticReport] | None = None,
-    status: str | None = None,
-) -> str:
+def citation_numbering(
+    memo: ResearchMemo, evidence: Mapping[str, Evidence], analysis: AnalysisResult | None
+) -> dict[str, int]:
+    """Source number for every evidence item the memo relies on: cited directly by a claim,
+    or an input to a metric a claim cites. Shared by the Markdown memo and the dashboard."""
     cited = sorted(
         memo.cited_evidence_ids()
         | {
@@ -47,7 +45,17 @@ def memo_to_markdown(
             for eid in m.input_evidence_ids
         }
     )
-    numbering = {eid: i + 1 for i, eid in enumerate(e for e in cited if e in evidence)}
+    return {eid: i + 1 for i, eid in enumerate(e for e in cited if e in evidence)}
+
+
+def memo_to_markdown(
+    memo: ResearchMemo,
+    evidence: Mapping[str, Evidence],
+    analysis: AnalysisResult | None = None,
+    critic_reports: list[CriticReport] | None = None,
+    status: str | None = None,
+) -> str:
+    numbering = citation_numbering(memo, evidence, analysis)
     out = [f"# {memo.company_name} ({memo.ticker}): research memo", ""]
     if memo.is_demo:
         out += [f"> **{DEMO_BANNER}**", ""]

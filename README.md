@@ -5,8 +5,8 @@ research memos**. Specialised AI agents gather SEC filings, earnings commentary 
 data, deterministic Python code computes the numbers, a writer agent drafts the memo, and a
 critic agent checks every claim against the retrieved evidence before it is shown.
 
-> **Status: Phases 1–5 of 7 are complete** (foundation, data clients, MCP servers,
-> financial analysis, agents). The dashboard, evals and Docker come next. See
+> **Status: Phases 1–6 of 7 are complete** (foundation, data clients, MCP servers,
+> financial analysis, agents, dashboard). Evals and Docker come next. See
 > [the implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
 > ⚠️ Educational project. Not investment advice. No trading or personalised recommendations.
@@ -32,7 +32,6 @@ flowchart LR
     OUT --> UI
 ```
 
-The Streamlit dashboard arrives in Phase 6; today the workflow runs from the CLI.
 
 ## What exists today (Phase 1)
 
@@ -87,6 +86,13 @@ The Streamlit dashboard arrives in Phase 6; today the workflow runs from the CLI
 * `finsight research TICKER --out memo.md` writes a Markdown memo with labelled claims,
   calculations, bull/bear points, data gaps and numbered sources.
 
+## What exists today (Phase 6)
+
+* A **Streamlit dashboard** (`uv run finsight ui`): ticker search, live agent progress,
+  headline metrics, price/revenue/margin charts, every metric with its formula and
+  sources, bull vs bear findings, numbered citations with links, Critic results, and memo
+  download (Markdown or JSON) ([details](docs/phases/phase-6-dashboard.md)).
+
 ## Quick start (Mac + VS Code)
 
 ```bash
@@ -108,6 +114,7 @@ uv run finsight fetch DEMO   # runs every data source on the demo company
 uv run finsight mcp-check DEMO   # same, through the MCP servers
 uv run finsight analyze DEMO     # financial metrics and risk flags
 uv run finsight research DEMO --out demo_memo.md   # the full multi-agent workflow
+uv run finsight ui           # opens the dashboard at http://localhost:8501
 uv run pytest                # runs the tests
 ```
 
@@ -145,6 +152,7 @@ src/finsight/
   llm/                 Claude, OpenAI-compatible and offline demo model providers
   agents/              the seven agents, Critic checks, prompts and the LangGraph graph
   report.py            renders a memo as Markdown
+  ui/                  Streamlit dashboard (app.py) and its table/chart helpers (view.py)
   models/              Pydantic domain models
   demo/                demo-mode loader + synthetic fixture
   cli.py               `finsight` command

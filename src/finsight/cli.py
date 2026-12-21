@@ -6,6 +6,7 @@
 * ``finsight mcp-check TICKER``  launch the MCP servers over stdio and call every tool
 * ``finsight analyze TICKER``  compute financial metrics and risk flags
 * ``finsight research TICKER``  run the full multi-agent workflow and write a memo
+* ``finsight ui``              open the Streamlit dashboard
 """
 
 from __future__ import annotations
@@ -218,6 +219,27 @@ def _describe(result: object) -> str:
     return type(result).__name__
 
 
+def _cmd_ui(port: int) -> int:
+    import subprocess
+    from pathlib import Path
+
+    app = Path(__file__).parent / "ui" / "app.py"
+    cmd = [
+        sys.executable,
+        "-m",
+        "streamlit",
+        "run",
+        str(app),
+        "--client.toolbarMode",
+        "minimal",  # no "Deploy" button
+        "--browser.gatherUsageStats",
+        "false",
+        "--server.port",
+        str(port),
+    ]
+    return subprocess.call(cmd)  # noqa: S603  (fixed command, no user-controlled shell)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="finsight", description="FinSight AI research analyst")
     parser.add_argument("--version", action="version", version=f"finsight {__version__}")
@@ -233,6 +255,8 @@ def main(argv: list[str] | None = None) -> int:
     research.add_argument("--out", help="write the memo to this Markdown file")
     mcp_check = sub.add_parser("mcp-check", help="run the MCP servers and call each tool")
     mcp_check.add_argument("ticker", help="e.g. AAPL (or DEMO in demo mode)")
+    ui = sub.add_parser("ui", help="open the Streamlit dashboard in your browser")
+    ui.add_argument("--port", type=int, default=8501)
     args = parser.parse_args(argv)
 
     try:
@@ -251,6 +275,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_analyze(args.ticker)
     if args.command == "research":
         return asyncio.run(_research(args.ticker, args.out))
+    if args.command == "ui":
+        return _cmd_ui(args.port)
     if args.command == "mcp-check":
         return asyncio.run(_mcp_check(args.ticker))
     return _cmd_demo_check()

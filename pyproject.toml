@@ -10,8 +10,11 @@ dependencies = [
     "httpx>=0.29,<1",
     "langgraph>=1.3,<2",
     "mcp>=2.4,<3",
+    "pandas>=3.1,<4",
+    "plotly>=7.2,<8",
     "pydantic>=2.14,<3",
     "pydantic-settings>=2.16,<3",
+    "streamlit>=1.68,<2",
     "tenacity>=9.2,<10",
 ]
 
@@ -25,6 +28,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "mypy>=2.5,<3",
+    "pandas-stubs>=3.1,<4",
     "pytest>=9.2,<10",
     "pytest-asyncio>=1.5,<2",
     "ruff>=0.17,<0.18",
@@ -61,3 +65,7 @@ strict = true
 plugins = ["pydantic.mypy"]
 packages = ["finsight"]
 mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["plotly", "plotly.*"]  # plotly ships no type hints
+ignore_missing_imports = true

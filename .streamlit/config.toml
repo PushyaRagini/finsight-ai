@@ -1,0 +1,6 @@
+# Used when running `streamlit run` from the repo root (`finsight ui` passes the same options).
+[client]
+toolbarMode = "minimal"   # hides the "Deploy" button: nothing is published from the app
+
+[browser]
+gatherUsageStats = false

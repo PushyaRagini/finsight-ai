@@ -1,4 +1,7 @@
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from finsight.agents import run_research
 from finsight.cli import main
@@ -30,3 +33,12 @@ def test_cli_research_writes_memo(tmp_path: Path) -> None:
 
 def test_cli_research_bad_ticker_returns_error() -> None:
     assert main(["research", "ZZZZ"]) == 1
+
+
+def test_cli_ui_launches_streamlit(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr(subprocess, "call", lambda cmd: calls.append(cmd) or 0)
+    assert main(["ui", "--port", "8600"]) == 0
+    [cmd] = calls
+    assert cmd[1:4] == ["-m", "streamlit", "run"] and cmd[4].endswith("ui/app.py")
+    assert cmd[-2:] == ["--server.port", "8600"]

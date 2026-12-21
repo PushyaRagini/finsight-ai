@@ -10,8 +10,8 @@ tests, a written phase report in `docs/phases/`, and a commit.
 | 3 | **MCP servers + client** | Three MCP servers (`sec`, `market`, `commentary`) built with the official `mcp` SDK v2 (`MCPServer`); `ResearchToolClient` (in-process or stdio) that re-validates results; prompt-injection sanitising and flagging; contract tests | ✅ Done |
 | 4 | **Financial analysis** | Deterministic growth, margin, return, cash-flow, leverage, volatility, drawdown and P/E metrics, each a `CalculatedMetric` with formula + input evidence; rule-based risk flags | ✅ Done |
 | 5 | **Agents + LangGraph** | Supervisor, SEC, Earnings, Market, Analysis, Memo Writer, Critic; shared state; parallel fan-out of research agents; conditional routing; bounded revision loop; LLM provider layer (Anthropic, OpenAI-compatible, offline demo); prompt-injection defences | ✅ Done |
-| 6 | **Streamlit dashboard** | Ticker search, live agent status, metrics + charts, bull/bear findings, citations, critic results, memo download | Next |
-| 7 | **Evaluation + shipping** | Citation-accuracy and unsupported-claim evals, integration tests, Dockerfile, finished README with Mermaid diagram, PostgreSQL option | Planned |
+| 6 | **Streamlit dashboard** | Ticker search, live agent status, metrics + charts, bull/bear findings, citations, critic results, memo download | ✅ Done |
+| 7 | **Evaluation + shipping** | Citation-accuracy and unsupported-claim evals, integration tests, Dockerfile, finished README with Mermaid diagram, PostgreSQL option | Next |
 
 ## Guiding rules
 
@@ -38,5 +38,7 @@ tests, a written phase report in `docs/phases/`, and a commit.
 | langgraph | 1.3.5 | Agent graph: shared state, parallel fan-out, conditional routing |
 | anthropic | 2.23 | Official Claude SDK (structured output, adaptive thinking, fallbacks) |
 
-Added in later phases: streamlit 1.68,
-pandas 3.1, plotly 7.2, sqlalchemy 2.1.
+| streamlit | 1.68 | Dashboard |
+| pandas / plotly | 3.1 / 7.2 | Dashboard tables and charts |
+
+Added in later phases: sqlalchemy 2.1.
