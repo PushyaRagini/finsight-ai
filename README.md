@@ -5,7 +5,7 @@ research memos**. Specialised AI agents gather SEC filings, earnings commentary 
 data, deterministic Python code computes the numbers, a writer agent drafts the memo, and a
 critic agent checks every claim against the retrieved evidence before it is shown.
 
-> **Status: Phases 1–2 of 7 are complete** (foundation and data clients). The MCP servers,
+> **Status: Phases 1–3 of 7 are complete** (foundation, data clients, MCP servers). The
 > agents and dashboard are built in later phases. See [the implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
 > ⚠️ Educational project. Not investment advice. No trading or personalised recommendations.
@@ -52,6 +52,15 @@ flowchart LR
   press release, never scraped transcripts.
 * Demo-mode versions of every source, and `finsight fetch TICKER` to try them.
 
+## What exists today (Phase 3)
+
+* Three **MCP servers** (`sec`, `market`, `commentary`) built with the official MCP SDK,
+  runnable over stdio by any MCP host ([details](docs/mcp.md)).
+* An MCP client for the agents that re-validates every result and does not trust servers.
+* **Prompt-injection defences**: retrieved text is sanitised and instruction-like content is
+  flagged (the demo data contains a planted attack that is caught).
+* `finsight mcp-check TICKER` launches the servers and calls every tool.
+
 ## Quick start (Mac + VS Code)
 
 ```bash
@@ -70,6 +79,7 @@ cp .env.example .env
 uv run finsight info         # shows configuration (never prints secret values)
 uv run finsight demo-check   # loads the synthetic demo data
 uv run finsight fetch DEMO   # runs every data source on the demo company
+uv run finsight mcp-check DEMO   # same, through the MCP servers
 uv run pytest                # runs the tests
 ```
 
@@ -93,6 +103,9 @@ src/finsight/
   logging_config.py    logging with secret redaction
   evidence_store.py    evidence registry + citation checks
   data/                HTTP layer, SEC / Stooq / commentary clients, demo sources
+  mcp_servers/         MCP servers exposing the data sources as tools
+  mcp_client.py        MCP client used by the agents
+  security/            prompt-injection sanitising and detection
   models/              Pydantic domain models
   demo/                demo-mode loader + synthetic fixture
   cli.py               `finsight` command

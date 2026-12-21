@@ -71,6 +71,10 @@ class Evidence(BaseModel):
     )
     retrieved_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     is_demo: bool = False
+    injection_flags: tuple[str, ...] = Field(
+        default=(),
+        description="Prompt-injection rules this excerpt triggered (see finsight.security)",
+    )
 
     @field_validator("source_url")
     @classmethod

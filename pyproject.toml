@@ -7,6 +7,7 @@ license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "httpx>=0.29,<1",
+    "mcp>=2.4,<3",
     "pydantic>=2.14,<3",
     "pydantic-settings>=2.16,<3",
     "tenacity>=9.2,<10",
@@ -33,6 +34,7 @@ module-name = "finsight"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers -m 'not network'"
+asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
     "integration: tests that touch several components together",

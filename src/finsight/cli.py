@@ -3,6 +3,7 @@
 * ``finsight info``          show configuration (no secret values)
 * ``finsight demo-check``    validate the synthetic demo fixture
 * ``finsight fetch TICKER``  run every data source for a ticker and summarise the result
+* ``finsight mcp-check TICKER``  launch the MCP servers over stdio and call every tool
 
 Later phases add ``finsight research TICKER``.
 """
@@ -10,6 +11,7 @@ Later phases add ``finsight research TICKER``.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import sys
 from datetime import date, timedelta
@@ -88,6 +90,53 @@ def _cmd_fetch(ticker: str) -> int:
     return 0
 
 
+async def _mcp_check(ticker: str) -> int:
+    from finsight.mcp_client import ResearchToolClient  # imported lazily: starts subprocesses
+
+    end = date.today()
+    async with ResearchToolClient.stdio() as client:
+        for server, tools in (await client.list_tools()).items():
+            print(f"MCP server '{server}': {', '.join(tools)}")
+        try:
+            company = await client.lookup_company(ticker)
+        except DataSourceError as exc:
+            print(f"lookup_company: {exc.message}")
+            return 1
+        print(f"lookup_company -> {company.name} (CIK {company.cik})")
+        calls = {
+            "list_recent_filings": client.recent_filings(company.ticker, limit=5),
+            "get_financial_facts": client.financial_facts(company.ticker),
+            "get_daily_prices": client.daily_prices(company.ticker, end - timedelta(days=365), end),
+            "get_management_commentary": client.management_commentary(company.ticker),
+        }
+        for name, call in calls.items():
+            try:
+                result = await call
+            except DataSourceError as exc:
+                print(f"{name} -> unavailable: {exc.message}")
+                continue
+            print(f"{name} -> {_describe(result)}")
+    return 0
+
+
+def _describe(result: object) -> str:
+    from finsight.data import CommentaryResult, FactsBundle, PriceBundle
+
+    if isinstance(result, list):
+        return f"{len(result)} filings"
+    if isinstance(result, FactsBundle):
+        return f"{len(result.facts)} facts from {len(result.evidence)} filings"
+    if isinstance(result, PriceBundle):
+        return f"{len(result.series.points)} daily prices"
+    if isinstance(result, CommentaryResult):
+        if not result.available:
+            return f"unavailable: {result.reason}"
+        flagged = [e.evidence_id for e in result.evidence if e.injection_flags]
+        note = f", {len(flagged)} flagged for possible prompt injection" if flagged else ""
+        return f"{len(result.evidence)} passages{note}"
+    return type(result).__name__
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="finsight", description="FinSight AI research analyst")
     parser.add_argument("--version", action="version", version=f"finsight {__version__}")
@@ -96,6 +145,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("demo-check", help="load and validate the bundled demo fixture")
     fetch = sub.add_parser("fetch", help="fetch filings, facts, prices and commentary")
     fetch.add_argument("ticker", help="e.g. AAPL (or DEMO in demo mode)")
+    mcp_check = sub.add_parser("mcp-check", help="run the MCP servers and call each tool")
+    mcp_check.add_argument("ticker", help="e.g. AAPL (or DEMO in demo mode)")
     args = parser.parse_args(argv)
 
     try:
@@ -110,6 +161,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_info()
     if args.command == "fetch":
         return _cmd_fetch(args.ticker)
+    if args.command == "mcp-check":
+        return asyncio.run(_mcp_check(args.ticker))
     return _cmd_demo_check()
 
 

@@ -39,3 +39,9 @@ def test_fetch_demo(capsys: pytest.CaptureFixture[str]) -> None:
 def test_fetch_real_ticker_in_demo_mode_explains(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["fetch", "AAPL"]) == 1
     assert "turn off demo mode" in capsys.readouterr().out
+
+
+def test_mcp_check_demo(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["mcp-check", "DEMO"]) == 0
+    out = capsys.readouterr().out
+    assert "MCP server 'sec'" in out and "1 flagged for possible prompt injection" in out
