@@ -6,8 +6,8 @@ tests, a written phase report in `docs/phases/`, and a commit.
 | Phase | Goal | Main pieces | Status |
 |---|---|---|---|
 | 1 | **Foundation** | Project layout (uv, Python 3.12), settings + secret handling, redacting logger, Pydantic domain models (evidence, facts, metrics, claims, memo, critic report), evidence store with citation checks, synthetic demo fixture, CLI, unit tests, CI | ✅ Done |
-| 2 | **Data clients** | SEC EDGAR client (submissions, filings index, XBRL companyfacts), market prices client (Stooq, free), transcript provider with "unavailable" handling; shared HTTP layer with rate limiting, retries (tenacity), SQLite cache, logging; demo-mode providers | Next |
-| 3 | **MCP servers + client** | Three MCP servers (`sec`, `market`, `transcripts`) built with the official `mcp` SDK v2; an MCP client the agents use; contract tests | Planned |
+| 2 | **Data clients** | SEC EDGAR client (submissions, filings, XBRL companyfacts), market prices client (Stooq, free key), management commentary (your own transcripts → SEC 8-K earnings release → "unavailable"); shared HTTP layer with rate limiting, retries (tenacity), SQLite cache, logging; demo-mode sources | ✅ Done |
+| 3 | **MCP servers + client** | Three MCP servers (`sec`, `market`, `transcripts`) built with the official `mcp` SDK v2; an MCP client the agents use; contract tests | Next |
 | 4 | **Financial analysis** | Deterministic ratio, growth, margin, leverage, cash-flow, volatility and drawdown functions, each returning a `CalculatedMetric` with formula + inputs | Planned |
 | 5 | **Agents + LangGraph** | Supervisor, SEC, Earnings, Market, Analysis, Memo Writer, Critic; shared state; parallel fan-out of research agents; conditional routing; bounded revision loop; LLM provider layer (Anthropic, OpenAI-compatible, offline demo); prompt-injection defences | Planned |
 | 6 | **Streamlit dashboard** | Ticker search, live agent status, metrics + charts, bull/bear findings, citations, critic results, memo download | Planned |

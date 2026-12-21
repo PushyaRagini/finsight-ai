@@ -1,0 +1,12 @@
+{
+  "ticker": "DEMO",
+  "title": "[SYNTHETIC EXAMPLE] Q3 FY2026 earnings call",
+  "event_date": "2026-10-29",
+  "fiscal_period": "Q3 FY2026",
+  "source_url": "https://example.com/demo-analytics/q3-fy2026-transcript",
+  "publisher": "Fictional example (not a real company)",
+  "turns": [
+    {"speaker": "Alex Example", "role": "CEO", "text": "[SYNTHETIC] We added 140 net new customers this quarter."},
+    {"speaker": "Sam Sample", "role": "CFO", "text": "[SYNTHETIC] Gross margin was pressured by hosting costs."}
+  ]
+}

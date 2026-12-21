@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     sec_user_agent: str | None = None
     sec_max_requests_per_second: float = Field(default=5.0, gt=0, le=10)
 
+    # --- Market data and transcripts ----------------------------------------------
+    # Stooq gives free daily prices but needs a free key (from stooq.com, since 2026).
+    stooq_api_key: SecretStr | None = None
+    # Optional folder of transcripts you have the right to use (see docs/transcripts.md).
+    transcripts_dir: Path | None = None
+
     # --- Infrastructure -------------------------------------------------------
     database_url: str = "sqlite:///data/finsight.db"
     cache_dir: Path = Path("data/cache")
@@ -115,6 +121,8 @@ class Settings(BaseSettings):
             "anthropic_api_key_set": self.anthropic_api_key is not None,
             "openai_compatible_api_key_set": self.openai_compatible_api_key is not None,
             "sec_user_agent_set": bool(self.sec_user_agent),
+            "stooq_api_key_set": self.stooq_api_key is not None,
+            "transcripts_dir": str(self.transcripts_dir) if self.transcripts_dir else None,
             "database_url": self.database_url.split("@")[-1],  # drop any credentials
             "max_revision_loops": self.max_revision_loops,
         }

@@ -5,8 +5,8 @@ research memos**. Specialised AI agents gather SEC filings, earnings commentary 
 data, deterministic Python code computes the numbers, a writer agent drafts the memo, and a
 critic agent checks every claim against the retrieved evidence before it is shown.
 
-> **Status: Phase 1 of 7 (foundation) is complete.** The agents, data clients, MCP servers
-> and dashboard are built in later phases. See [the implementation plan](docs/IMPLEMENTATION_PLAN.md).
+> **Status: Phases 1–2 of 7 are complete** (foundation and data clients). The MCP servers,
+> agents and dashboard are built in later phases. See [the implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
 > ⚠️ Educational project. Not investment advice. No trading or personalised recommendations.
 
@@ -39,7 +39,18 @@ flowchart LR
   claims (fact / calculation / interpretation) and critic verdicts.
 * An evidence store that detects fabricated citations and metrics.
 * A **synthetic** demo fixture for a fictional company, *Demo Analytics Corp.* (`DEMO`).
-* A small CLI, 45 unit tests, lint + strict type checks, and a GitHub Actions workflow.
+* A small CLI, unit tests, lint + strict type checks, and a GitHub Actions workflow.
+
+## What exists today (Phase 2)
+
+* A shared HTTP layer with per-source rate limits, retries with backoff (honouring
+  `Retry-After`), a SQLite response cache and secret-safe request logging.
+* **SEC EDGAR client**: ticker → company, recent 10-K/10-Q/8-K filings, and normalised XBRL
+  facts (revenue, margins, cash flow, balance sheet, EPS) with restatement handling.
+* **Market data** from Stooq (needs a free key) with clear "unavailable" handling.
+* **Management commentary** from your own transcripts or the company's SEC-filed earnings
+  press release, never scraped transcripts.
+* Demo-mode versions of every source, and `finsight fetch TICKER` to try them.
 
 ## Quick start (Mac + VS Code)
 
@@ -58,7 +69,17 @@ cp .env.example .env
 # 4. Try it
 uv run finsight info         # shows configuration (never prints secret values)
 uv run finsight demo-check   # loads the synthetic demo data
+uv run finsight fetch DEMO   # runs every data source on the demo company
 uv run pytest                # runs the tests
+```
+
+### Live data (optional, free)
+
+In `.env` set `FINSIGHT_DEMO_MODE=false` and `FINSIGHT_SEC_USER_AGENT="FinSightAI you@example.com"`
+(the SEC requires a contact email). Optionally add a free `FINSIGHT_STOOQ_API_KEY` for prices.
+
+```bash
+uv run finsight fetch AAPL
 ```
 
 Open the folder in VS Code and accept the recommended extensions (Python, Ruff, Mypy).
@@ -71,19 +92,21 @@ src/finsight/
   config.py            settings from env vars (SecretStr for keys)
   logging_config.py    logging with secret redaction
   evidence_store.py    evidence registry + citation checks
+  data/                HTTP layer, SEC / Stooq / commentary clients, demo sources
   models/              Pydantic domain models
   demo/                demo-mode loader + synthetic fixture
   cli.py               `finsight` command
 scripts/make_demo_fixture.py   regenerates the synthetic fixture
-tests/unit/            unit tests
+tests/unit/, tests/data/   unit tests (tests/data/test_live_sec.py hits the real SEC; opt-in)
 docs/                  plan and per-phase reports
 ```
 
 ## Data sources
 
 Free sources only: SEC EDGAR (filings and XBRL, requires a contact email in the User-Agent),
-Stooq (historical prices), and earnings transcripts only where access is permitted; when a
-transcript is not available the memo says so instead of guessing.
+Stooq (historical prices, free key), and management commentary from transcripts you are
+allowed to use or the SEC-filed earnings press release ([details](docs/transcripts.md)).
+When a source is unavailable the memo says so instead of guessing.
 
 ## Demo data notice
 

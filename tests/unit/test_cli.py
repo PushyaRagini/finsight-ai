@@ -27,3 +27,15 @@ def test_bad_config_exits_cleanly(
     monkeypatch.setenv("FINSIGHT_DEMO_MODE", "false")
     assert main(["info"]) == 2
     assert "Configuration error" in capsys.readouterr().err
+
+
+def test_fetch_demo(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["fetch", "DEMO"]) == 0
+    out = capsys.readouterr().out
+    assert "DEMO (synthetic data)" in out and "Revenue FY2025" in out
+    assert "Management commentary:" in out
+
+
+def test_fetch_real_ticker_in_demo_mode_explains(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["fetch", "AAPL"]) == 1
+    assert "turn off demo mode" in capsys.readouterr().out

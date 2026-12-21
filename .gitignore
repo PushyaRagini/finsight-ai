@@ -17,7 +17,7 @@ htmlcov/
 !.env.example
 
 # Local data, caches, databases
-data/
+/data/
 *.db
 *.sqlite3
 

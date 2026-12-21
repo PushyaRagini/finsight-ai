@@ -53,5 +53,5 @@ and a logging filter redacts key patterns. A synthetic, clearly flagged fixture 
 zero-cost demo path and makes the test suite hermetic."
 
 ## Verified results
-`uv run pytest` → 45 passed; `ruff check`, `ruff format --check` and `mypy --strict`
+`uv run pytest` → 45 passed at the end of Phase 1; `ruff check`, `ruff format --check` and `mypy --strict`
 → no issues (run in the build container on 2026-12-21).

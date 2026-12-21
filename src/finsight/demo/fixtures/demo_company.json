@@ -215,6 +215,23 @@
    "is_demo": true
   },
   {
+   "evidence_id": "EV-ERL-7014d8a55e",
+   "source_type": "earnings_release",
+   "ticker": "DEMO",
+   "title": "Q3 FY2026 earnings press release (8-K Exhibit 99.1)",
+   "source_url": "demo://sec/8-K/2026-10-29/ex99-1",
+   "publisher": "FinSight demo fixture (synthetic)",
+   "form_type": "8-K",
+   "filing_date": "2026-10-29",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "fiscal_period": "Q3 FY2026",
+   "accession_number": "0000000000-26-000029",
+   "excerpt": "[SYNTHETIC] Demo Analytics Corp. reported third-quarter revenue of $410.0 million and net income of $41.0 million. 'Customer growth remained healthy,' said the CEO. (Fictional press release text.)",
+   "retrieved_at": "2026-12-20T12:00:00",
+   "is_demo": true
+  },
+  {
    "evidence_id": "EV-MKT-4da1e828e8",
    "source_type": "market_data",
    "ticker": "DEMO",

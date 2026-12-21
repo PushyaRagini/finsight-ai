@@ -277,6 +277,23 @@ evidence += [
     ),
 ]
 
+# --- Earnings press release (8-K Exhibit 99.1) --------------------------------------------
+evidence.append(
+    ev(
+        SourceType.EARNINGS_RELEASE,
+        "sec/8-K/2026-10-29/ex99-1",
+        title="Q3 FY2026 earnings press release (8-K Exhibit 99.1)",
+        form_type="8-K",
+        filing_date=date(2026, 10, 29),
+        period_end=q_end,
+        fiscal_period="Q3 FY2026",
+        accession_number="0000000000-26-000029",
+        excerpt="[SYNTHETIC] Demo Analytics Corp. reported third-quarter revenue of $410.0 "
+        "million and net income of $41.0 million. 'Customer growth remained healthy,' said "
+        "the CEO. (Fictional press release text.)",
+    )
+)
+
 # --- Prices: one year of weekday bars, deterministic random walk -------------------------
 rng = random.Random(20261220)
 points: list[PricePoint] = []

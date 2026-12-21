@@ -24,6 +24,7 @@ class SourceType(StrEnum):
     SEC_FILING = "sec_filing"  # 10-K, 10-Q, 8-K documents
     XBRL_FACT = "xbrl_fact"  # structured numbers from SEC companyfacts
     EARNINGS_TRANSCRIPT = "earnings_transcript"
+    EARNINGS_RELEASE = "earnings_release"  # 8-K Item 2.02 press release (Exhibit 99.1)
     MARKET_DATA = "market_data"  # historical prices
 
 
@@ -31,6 +32,7 @@ _TYPE_CODES: dict[SourceType, str] = {
     SourceType.SEC_FILING: "SEC",
     SourceType.XBRL_FACT: "XBRL",
     SourceType.EARNINGS_TRANSCRIPT: "TRN",
+    SourceType.EARNINGS_RELEASE: "ERL",
     SourceType.MARKET_DATA: "MKT",
 }
 

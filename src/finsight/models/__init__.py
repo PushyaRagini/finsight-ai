@@ -1,6 +1,7 @@
 """Pydantic domain models shared by every agent."""
 
 from finsight.models.agents import AgentName, AgentRun, AgentStatus
+from finsight.models.company import Company
 from finsight.models.evidence import Evidence, SourceType, make_evidence_id
 from finsight.models.financials import CalculatedMetric, FinancialFact, PricePoint, PriceSeries
 from finsight.models.memo import (
@@ -24,6 +25,7 @@ __all__ = [
     "AgentStatus",
     "CalculatedMetric",
     "Claim",
+    "Company",
     "ClaimCheck",
     "ClaimType",
     "CriticReport",
