@@ -8,6 +8,7 @@ anyone can recompute them. The LLM never invents either.
 from __future__ import annotations
 
 from datetime import date
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -84,6 +85,11 @@ class CalculatedMetric(BaseModel):
     value: float | None = Field(description="None when inputs were missing or invalid")
     unit: str = Field(description="e.g. ratio, percent, USD, x")
     formula: str = Field(description="e.g. 'GrossProfit / Revenues'")
+    category: str = Field(
+        default="other",
+        description="growth | profitability | cash_flow | leverage | market | valuation",
+    )
+    period: str | None = Field(default=None, description="e.g. FY2025, Q3 2026, or trailing 1y")
     input_evidence_ids: list[str] = Field(default_factory=list)
     note: str | None = Field(default=None, description="Why value is None, or caveats")
 
@@ -94,3 +100,39 @@ class CalculatedMetric(BaseModel):
         if self.value is None and not self.note:
             raise ValueError("explain in `note` why the metric could not be computed")
         return self
+
+
+class RiskSeverity(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+class RiskFlag(BaseModel):
+    """A rule-based warning computed from metrics (never from LLM judgement)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    code: str = Field(min_length=1)
+    severity: RiskSeverity
+    description: str
+    rule: str = Field(description="The deterministic rule that fired, e.g. 'net_margin < 0'")
+    metric_names: list[str] = Field(min_length=1)
+
+
+class AnalysisResult(BaseModel):
+    """Everything the Financial Analysis agent produces."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ticker: str
+    metrics: list[CalculatedMetric] = Field(default_factory=list)
+    risk_flags: list[RiskFlag] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+
+    def metric(self, name: str) -> CalculatedMetric | None:
+        return next((m for m in self.metrics if m.name == name), None)
+
+    def value(self, name: str) -> float | None:
+        m = self.metric(name)
+        return m.value if m else None

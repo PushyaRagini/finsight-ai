@@ -45,3 +45,9 @@ def test_mcp_check_demo(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["mcp-check", "DEMO"]) == 0
     out = capsys.readouterr().out
     assert "MCP server 'sec'" in out and "1 flagged for possible prompt injection" in out
+
+
+def test_analyze_demo(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["analyze", "DEMO"]) == 0
+    out = capsys.readouterr().out
+    assert "Gross margin FY2025" in out and "60.0%" in out and "[DEMO DATA]" in out

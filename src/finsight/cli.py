@@ -4,6 +4,7 @@
 * ``finsight demo-check``    validate the synthetic demo fixture
 * ``finsight fetch TICKER``  run every data source for a ticker and summarise the result
 * ``finsight mcp-check TICKER``  launch the MCP servers over stdio and call every tool
+* ``finsight analyze TICKER``  compute financial metrics and risk flags
 
 Later phases add ``finsight research TICKER``.
 """
@@ -90,6 +91,53 @@ def _cmd_fetch(ticker: str) -> int:
     return 0
 
 
+def _format_value(value: float | None, unit: str) -> str:
+    if value is None:
+        return "n/a"
+    if unit == "ratio":
+        return f"{value * 100:.1f}%"
+    if unit == "x":
+        return f"{value:.2f}x"
+    if unit == "USD" and abs(value) >= 1_000_000:
+        return f"${value / 1e6:,.1f}M"
+    return f"{value:,.2f}"
+
+
+def _cmd_analyze(ticker: str) -> int:
+    from finsight.analysis import analyze
+
+    sources = build_data_sources(get_settings())
+    try:
+        company = sources.sec.lookup_company(ticker)
+        facts = sources.sec.financial_facts(company).facts
+    except DataSourceError as exc:
+        print(f"Cannot analyse {ticker}: {exc.message}")
+        return 1
+    end = date.today()
+    try:
+        prices = sources.market.daily_prices(company.ticker, end - timedelta(days=365), end)
+        series = prices.series
+    except DataSourceError as exc:
+        print(f"(prices unavailable: {exc.message})")
+        series = None
+    result = analyze(company.ticker, facts, series)
+    print(f"{company.name} ({company.ticker})" + ("  [DEMO DATA]" if sources.is_demo else ""))
+    for category in ("growth", "profitability", "cash_flow", "leverage", "market", "valuation"):
+        rows = [m for m in result.metrics if m.category == category]
+        if not rows:
+            continue
+        print(f"\n{category.replace('_', ' ').title()}")
+        for m in rows:
+            extra = f"   ({m.note})" if m.value is None else ""
+            print(f"  {m.label:<55} {_format_value(m.value, m.unit):>12}{extra}")
+    print("\nRisk flags:" if result.risk_flags else "\nRisk flags: none triggered")
+    for flag in result.risk_flags:
+        print(f"  [{flag.severity.value}] {flag.description}  (rule: {flag.rule})")
+    for note in result.notes:
+        print(f"Note: {note}")
+    return 0
+
+
 async def _mcp_check(ticker: str) -> int:
     from finsight.mcp_client import ResearchToolClient  # imported lazily: starts subprocesses
 
@@ -145,6 +193,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("demo-check", help="load and validate the bundled demo fixture")
     fetch = sub.add_parser("fetch", help="fetch filings, facts, prices and commentary")
     fetch.add_argument("ticker", help="e.g. AAPL (or DEMO in demo mode)")
+    analyze_cmd = sub.add_parser("analyze", help="compute metrics and risk flags")
+    analyze_cmd.add_argument("ticker", help="e.g. AAPL (or DEMO in demo mode)")
     mcp_check = sub.add_parser("mcp-check", help="run the MCP servers and call each tool")
     mcp_check.add_argument("ticker", help="e.g. AAPL (or DEMO in demo mode)")
     args = parser.parse_args(argv)
@@ -161,6 +211,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_info()
     if args.command == "fetch":
         return _cmd_fetch(args.ticker)
+    if args.command == "analyze":
+        return _cmd_analyze(args.ticker)
     if args.command == "mcp-check":
         return asyncio.run(_mcp_check(args.ticker))
     return _cmd_demo_check()
